@@ -10,6 +10,7 @@ from app.core.logging import setup_logging
 from app.database.base import Base
 from app.database.seed import seed_initial_org_and_users
 from app.database.session import SessionLocal, engine
+from app.middleware.rate_limit import RateLimitMiddleware
 
 
 @asynccontextmanager
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(RateLimitMiddleware, max_requests=300, window_seconds=60)
 
     register_exception_handlers(app)
     app.include_router(api_router, prefix=settings.API_V1_PREFIX)
