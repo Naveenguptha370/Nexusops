@@ -83,6 +83,8 @@ def list_projects(
     status: str | None = None,
     health: str | None = None,
     include_archived: bool = False,
+    limit: int = 100,
+    offset: int = 0,
 ) -> list[ProjectOut]:
     query = db.query(Project).filter(Project.organization_id == organization_id)
     if not include_archived:
@@ -95,7 +97,7 @@ def list_projects(
         pattern = f"%{search.strip()}%"
         query = query.filter((Project.name.ilike(pattern)) | (Project.code.ilike(pattern)))
 
-    projects = query.order_by(Project.created_at.desc()).all()
+    projects = query.order_by(Project.created_at.desc()).offset(offset).limit(limit).all()
     return [_to_project_out(db, p) for p in projects]
 
 

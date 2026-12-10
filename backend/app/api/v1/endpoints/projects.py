@@ -26,6 +26,8 @@ def list_projects(
     status_filter: str | None = Query(default=None, alias="status"),
     health: str | None = Query(default=None),
     include_archived: bool = Query(default=False),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[ProjectOut]:
@@ -36,6 +38,8 @@ def list_projects(
         status=status_filter,
         health=health,
         include_archived=include_archived,
+        limit=limit,
+        offset=offset,
     )
 
 
