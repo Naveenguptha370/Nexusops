@@ -1,6 +1,7 @@
 export { Avatar } from "./Avatar";
 export { Badge, type BadgeVariant } from "./Badge";
 export { Button, type ButtonProps } from "./Button";
+export { ConfirmDialog } from "./ConfirmDialog";
 export { EmptyState } from "./EmptyState";
 export { Input, type InputProps } from "./Input";
 export { Modal } from "./Modal";
