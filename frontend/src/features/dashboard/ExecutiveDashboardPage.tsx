@@ -25,6 +25,7 @@ import {
 } from "recharts";
 import { Badge, Button, ProgressBar, Skeleton } from "@/components/common";
 import { dashboardService } from "@/services/dashboardService";
+import { teamService } from "@/services/teamTimeService";
 import { cn } from "@/utils/cn";
 
 const PIE_COLORS = ["#A1A1AA", "#634EE2", "#7C69EF", "#B45309", "#1F8A5B"];
@@ -38,14 +39,21 @@ const healthVariant: Record<string, "success" | "warning" | "danger"> = {
 export default function ExecutiveDashboardPage() {
   const navigate = useNavigate();
   const [projectFilter, setProjectFilter] = useState<string>("");
+  const [departmentFilter, setDepartmentFilter] = useState<string>("");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
 
+  const { data: departments = [] } = useQuery({
+    queryKey: ["team-departments"],
+    queryFn: () => teamService.listDepartments(),
+  });
+
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["executive-dashboard", projectFilter, startDate, endDate],
+    queryKey: ["executive-dashboard", projectFilter, departmentFilter, startDate, endDate],
     queryFn: () =>
       dashboardService.getExecutiveDashboard({
         project_id: projectFilter || undefined,
+        department_id: departmentFilter || undefined,
         start_date: startDate || undefined,
         end_date: endDate || undefined,
       }),
@@ -160,6 +168,19 @@ export default function ExecutiveDashboardPage() {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Filter by department"
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="h-8 rounded-md border border-border bg-surface px-2.5 text-xs text-ink focus:border-lavender-500 focus:outline-none"
+          >
+            <option value="">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
           <input
             type="date"
             aria-label="Start date"
@@ -167,6 +188,19 @@ export default function ExecutiveDashboardPage() {
             onChange={(e) => setStartDate(e.target.value)}
             className="h-8 rounded-md border border-border bg-surface px-2.5 text-xs text-ink focus:border-lavender-500 focus:outline-none"
           />
+          <select
+            aria-label="Filter by department"
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className="h-8 rounded-md border border-border bg-surface px-2.5 text-xs text-ink focus:border-lavender-500 focus:outline-none"
+          >
+            <option value="">All Departments</option>
+            {departments.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
           <input
             type="date"
             aria-label="End date"
@@ -174,12 +208,13 @@ export default function ExecutiveDashboardPage() {
             onChange={(e) => setEndDate(e.target.value)}
             className="h-8 rounded-md border border-border bg-surface px-2.5 text-xs text-ink focus:border-lavender-500 focus:outline-none"
           />
-          {(projectFilter || startDate || endDate) && (
+          {(projectFilter || departmentFilter || startDate || endDate) && (
             <Button
               size="sm"
               variant="ghost"
               onClick={() => {
                 setProjectFilter("");
+                setDepartmentFilter("");
                 setStartDate("");
                 setEndDate("");
               }}

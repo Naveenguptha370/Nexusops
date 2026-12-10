@@ -3,10 +3,12 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { dashboardService } from "@/services/dashboardService";
+import { teamService } from "@/services/teamTimeService";
 import ExecutiveDashboardPage from "./ExecutiveDashboardPage";
 
 describe("ExecutiveDashboardPage", () => {
   it("renders KPIs and project health from API data", async () => {
+    vi.spyOn(teamService, "listDepartments").mockResolvedValue([]);
     vi.spyOn(dashboardService, "getExecutiveDashboard").mockResolvedValue({
       kpis: {
         total_projects: 4,
