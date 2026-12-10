@@ -55,6 +55,8 @@ def list_tasks(
     priority: str | None = Query(default=None),
     assignee_id: str | None = Query(default=None),
     search: str | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[TaskOut]:
@@ -66,6 +68,8 @@ def list_tasks(
         priority=priority,
         assignee_id=assignee_id,
         search=search,
+        limit=limit,
+        offset=offset,
     )
 
 

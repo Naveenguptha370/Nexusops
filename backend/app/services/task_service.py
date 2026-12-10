@@ -159,6 +159,8 @@ def list_tasks(
     priority: str | None = None,
     assignee_id: str | None = None,
     search: str | None = None,
+    limit: int = 200,
+    offset: int = 0,
 ) -> list[TaskOut]:
     query = (
         db.query(Task)
@@ -180,7 +182,12 @@ def list_tasks(
     if search:
         query = query.filter(Task.title.ilike(f"%{search.strip()}%"))
 
-    tasks = query.order_by(Task.position.asc(), Task.created_at.desc()).all()
+    tasks = (
+        query.order_by(Task.position.asc(), Task.created_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
     return [_to_task_out(db, t) for t in tasks]
 
 
