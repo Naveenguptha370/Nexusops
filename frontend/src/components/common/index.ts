@@ -9,3 +9,4 @@ export { ProgressBar } from "./ProgressBar";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Skeleton } from "./Skeleton";
 export { Tabs, type TabItem } from "./Tabs";
+export { Tooltip } from "./Tooltip";
