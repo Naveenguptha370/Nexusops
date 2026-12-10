@@ -49,6 +49,10 @@ export default function TimeTrackingPage() {
   });
 
   const activeTimer = entries.find((e) => e.is_running);
+  const totalMinutesLogged = entries.reduce((sum, e) => sum + e.duration_minutes, 0);
+  const billableMinutes = entries
+    .filter((e) => e.billable)
+    .reduce((sum, e) => sum + e.duration_minutes, 0);
 
   const startMutation = useMutation({
     mutationFn: () =>
@@ -128,6 +132,26 @@ export default function TimeTrackingPage() {
         >
           Log Manual Time
         </Button>
+      </div>
+
+      {/* Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <p className="text-xs text-ink-muted">Logged Hours</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-ink">
+            {(totalMinutesLogged / 60).toFixed(1)}h
+          </p>
+        </div>
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <p className="text-xs text-ink-muted">Billable Hours</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-ink">
+            {(billableMinutes / 60).toFixed(1)}h
+          </p>
+        </div>
+        <div className="rounded-lg border border-border bg-surface p-4">
+          <p className="text-xs text-ink-muted">Timesheets</p>
+          <p className="mt-1 text-xl font-semibold tabular-nums text-ink">{timesheets.length}</p>
+        </div>
       </div>
 
       {/* Live Timer Bar */}
