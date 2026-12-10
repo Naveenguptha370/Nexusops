@@ -8,7 +8,9 @@ const LoginPage = lazy(() => import("@/features/auth/LoginPage"));
 const RegisterPage = lazy(() => import("@/features/auth/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("@/features/auth/ForgotPasswordPage"));
 const ProfilePage = lazy(() => import("@/features/auth/ProfilePage"));
-const WorkspaceOverviewPage = lazy(() => import("@/features/dashboard/WorkspaceOverviewPage"));
+const ExecutiveDashboardPage = lazy(
+  () => import("@/features/dashboard/ExecutiveDashboardPage")
+);
 
 function PageLoader() {
   return (
@@ -41,9 +43,9 @@ export function AppRoutes() {
             }
           >
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
-            <Route path="/dashboard" element={<WorkspaceOverviewPage />} />
+            <Route path="/dashboard" element={<ExecutiveDashboardPage />} />
             <Route path="/profile" element={<ProfilePage />} />
-            <Route path="*" element={<WorkspaceOverviewPage />} />
+            <Route path="*" element={<ExecutiveDashboardPage />} />
           </Route>
         </Routes>
       </Suspense>
