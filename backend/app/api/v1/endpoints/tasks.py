@@ -8,6 +8,7 @@ from app.schemas.task import (
     AttachmentOut,
     CommentCreate,
     CommentOut,
+    LabelCreate,
     LabelOut,
     TaskCreate,
     TaskDetailOut,
@@ -26,6 +27,24 @@ def list_labels(
     db: Session = Depends(get_db),
 ) -> list[LabelOut]:
     return task_service.list_labels(db, current_user.organization_id)
+
+
+@router.post("/labels", response_model=LabelOut, status_code=status.HTTP_201_CREATED)
+def create_label(
+    payload: LabelCreate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> LabelOut:
+    return task_service.create_label(db, current_user, payload)
+
+
+@router.delete("/labels/{label_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_label(
+    label_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    task_service.delete_label(db, current_user, label_id)
 
 
 @router.get("", response_model=list[TaskOut])
