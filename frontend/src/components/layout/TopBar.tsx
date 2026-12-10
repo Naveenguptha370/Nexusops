@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, ChevronDown, LogOut, Menu, Search, User } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Avatar } from "@/components/common";
+import { Avatar, Badge } from "@/components/common";
+import { api } from "@/services/api";
 import { notificationService } from "@/services/automationService";
 import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
@@ -20,18 +21,38 @@ const routeLabels: Record<string, string> = {
   profile: "Profile",
 };
 
+interface SearchResultItem {
+  id: string;
+  kind: string;
+  title: string;
+  subtitle?: string | null;
+  link: string;
+}
+
 export function TopBar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, clearSession } = useAuthStore();
   const { setMobileNavOpen, globalSearch, setGlobalSearch } = useUIStore();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const { data: notifData } = useQuery({
     queryKey: ["notifications"],
     queryFn: () => notificationService.list(),
     enabled: isAuthenticated,
     refetchInterval: 30_000,
+  });
+
+  const { data: searchData } = useQuery({
+    queryKey: ["global-search", globalSearch],
+    queryFn: async () => {
+      const res = await api.get<{ query: string; results: SearchResultItem[] }>("/search", {
+        params: { q: globalSearch.trim() },
+      });
+      return res.data;
+    },
+    enabled: isAuthenticated && globalSearch.trim().length >= 2,
   });
 
   const unreadCount = notifData?.unread_count ?? 0;
@@ -73,11 +94,45 @@ export function TopBar() {
           <input
             type="search"
             value={globalSearch}
-            onChange={(e) => setGlobalSearch(e.target.value)}
+            onFocus={() => setSearchOpen(true)}
+            onBlur={() => setTimeout(() => setSearchOpen(false), 180)}
+            onChange={(e) => {
+              setGlobalSearch(e.target.value);
+              setSearchOpen(true);
+            }}
             placeholder="Search projects, tasks, people..."
             aria-label="Global search"
             className="h-8 w-full rounded-md border border-border bg-canvas pl-8 pr-3 text-xs text-ink placeholder:text-ink-muted focus:border-lavender-500 focus:bg-surface focus:outline-none focus:ring-2 focus:ring-lavender-500/20"
           />
+
+          {searchOpen && globalSearch.trim().length >= 2 && (
+            <div className="absolute left-0 right-0 mt-1.5 rounded-lg border border-border bg-surface py-1.5 shadow-sm z-30 max-h-72 overflow-y-auto">
+              {!searchData || searchData.results.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-ink-muted">No matching results</p>
+              ) : (
+                searchData.results.map((item) => (
+                  <button
+                    key={`${item.kind}-${item.id}`}
+                    type="button"
+                    onMouseDown={() => {
+                      setSearchOpen(false);
+                      setGlobalSearch("");
+                      navigate(item.link);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-subtle"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-ink truncate">{item.title}</p>
+                      {item.subtitle && (
+                        <p className="text-[11px] text-ink-muted truncate">{item.subtitle}</p>
+                      )}
+                    </div>
+                    <Badge variant="neutral">{item.kind}</Badge>
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         </div>
 
         <Link
