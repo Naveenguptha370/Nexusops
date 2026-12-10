@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { notificationService } from "@/services/automationService";
 import { dashboardService } from "@/services/dashboardService";
 import { useAuthStore } from "@/stores/authStore";
 import App from "./App";
@@ -18,6 +19,7 @@ describe("App", () => {
   });
 
   it("renders Executive Overview when authenticated", async () => {
+    vi.spyOn(notificationService, "list").mockResolvedValue({ unread_count: 0, items: [] });
     vi.spyOn(dashboardService, "getExecutiveDashboard").mockResolvedValue({
       kpis: {
         total_projects: 4,
