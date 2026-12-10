@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.api.v1.endpoints import (
+    admin,
     analytics,
     auth,
     automation,
@@ -24,3 +25,4 @@ api_router.include_router(time_tracking.router)
 api_router.include_router(analytics.router)
 api_router.include_router(automation.router)
 api_router.include_router(notifications.router)
+api_router.include_router(admin.router)
