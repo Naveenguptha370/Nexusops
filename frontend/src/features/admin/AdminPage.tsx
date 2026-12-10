@@ -17,6 +17,7 @@ export default function AdminPage() {
   const [orgName, setOrgName] = useState("");
   const [orgIndustry, setOrgIndustry] = useState("");
   const [orgDesc, setOrgDesc] = useState("");
+  const [auditSearch, setAuditSearch] = useState("");
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ["admin-users"],
@@ -286,31 +287,49 @@ export default function AdminPage() {
           </Button>
         </form>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-canvas/70 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                <th className="px-4 py-2.5">Actor</th>
-                <th className="px-4 py-2.5">Action</th>
-                <th className="px-4 py-2.5">Resource</th>
-                <th className="px-4 py-2.5">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border text-xs">
-              {auditLogs.map((log) => (
-                <tr key={log.id}>
-                  <td className="px-4 py-2.5 font-medium text-ink">
-                    {log.actor_name || "System"}
-                  </td>
-                  <td className="px-4 py-2.5 font-mono text-lavender-700">{log.action}</td>
-                  <td className="px-4 py-2.5 text-ink-secondary">{log.resource_type}</td>
-                  <td className="px-4 py-2.5 tabular-nums text-ink-muted">
-                    {new Date(log.created_at).toLocaleString()}
-                  </td>
+        <div className="space-y-3">
+          <div className="max-w-xs">
+            <Input
+              placeholder="Filter audit logs by action or actor..."
+              value={auditSearch}
+              onChange={(e) => setAuditSearch(e.target.value)}
+            />
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-canvas/70 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <th className="px-4 py-2.5">Actor</th>
+                  <th className="px-4 py-2.5">Action</th>
+                  <th className="px-4 py-2.5">Resource</th>
+                  <th className="px-4 py-2.5">Timestamp</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-border text-xs">
+                {auditLogs
+                  .filter((log) => {
+                    if (!auditSearch.trim()) return true;
+                    const q = auditSearch.toLowerCase();
+                    return (
+                      log.action.toLowerCase().includes(q) ||
+                      (log.actor_name || "").toLowerCase().includes(q)
+                    );
+                  })
+                  .map((log) => (
+                    <tr key={log.id}>
+                      <td className="px-4 py-2.5 font-medium text-ink">
+                        {log.actor_name || "System"}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-lavender-700">{log.action}</td>
+                      <td className="px-4 py-2.5 text-ink-secondary">{log.resource_type}</td>
+                      <td className="px-4 py-2.5 tabular-nums text-ink-muted">
+                        {new Date(log.created_at).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>
