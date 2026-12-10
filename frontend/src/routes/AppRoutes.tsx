@@ -19,6 +19,7 @@ const TimeTrackingPage = lazy(() => import("@/features/time-tracking/TimeTrackin
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
 const AutomationPage = lazy(() => import("@/features/automation/AutomationPage"));
 const NotificationsPage = lazy(() => import("@/features/notifications/NotificationsPage"));
+const AdminPage = lazy(() => import("@/features/admin/AdminPage"));
 
 function PageLoader() {
   return (
@@ -60,6 +61,14 @@ export function AppRoutes() {
             <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/automation" element={<AutomationPage />} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute allowedRoles={["super_admin", "org_admin"]}>
+                  <AdminPage />
+                </ProtectedRoute>
+              }
+            />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="*" element={<ExecutiveDashboardPage />} />
           </Route>
