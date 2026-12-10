@@ -114,4 +114,17 @@ export const taskService = {
     const res = await api.post(`/tasks/${taskId}/comments`, { content });
     return res.data;
   },
+
+  async uploadAttachment(taskId: string, file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await api.post(`/tasks/${taskId}/attachments`, form, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return res.data;
+  },
+
+  async deleteAttachment(attachmentId: string): Promise<void> {
+    await api.delete(`/tasks/attachments/${attachmentId}`);
+  },
 };
