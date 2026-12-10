@@ -7,12 +7,21 @@ from app.api.v1.router import api_router
 from app.core.config import get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import setup_logging
+from app.database.base import Base
+from app.database.seed import seed_initial_org_and_users
+from app.database.session import SessionLocal, engine
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     setup_logging(debug=settings.DEBUG)
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_initial_org_and_users(db)
+    finally:
+        db.close()
     yield
 
 
