@@ -334,6 +334,7 @@ def update_task(db: Session, actor: User, task_id: str, payload: TaskUpdate) -> 
         for lid in label_ids:
             db.add(TaskLabelLink(task_id=task.id, label_id=lid))
 
+    db.flush()
     _recalculate_project_progress(db, task.project_id)
     db.commit()
     return _to_task_out(db, _load_task(db, actor.organization_id, task.id))
@@ -355,6 +356,7 @@ def move_task(db: Session, actor: User, task_id: str, payload: TaskMoveRequest) 
             "kanban_moved",
             f"{actor.full_name} moved '{task.title}' to {payload.status.replace('_', ' ')}",
         )
+    db.flush()
     _recalculate_project_progress(db, task.project_id)
     db.commit()
     return _to_task_out(db, _load_task(db, actor.organization_id, task.id))
