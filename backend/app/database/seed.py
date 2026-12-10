@@ -3,7 +3,13 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy.orm import Session
 
 from app.core.security import hash_password
-from app.models.automation import ActivityLog, AuditLog, AutomationRule, Notification
+from app.models.automation import (
+    ActivityLog,
+    AuditLog,
+    AutomationExecution,
+    AutomationRule,
+    Notification,
+)
 from app.models.department import Department
 from app.models.organization import Organization
 from app.models.project import Milestone, Project, ProjectMember
@@ -53,22 +59,19 @@ def ensure_roles(db: Session) -> dict[str, Role]:
 
 
 def seed_initial_org_and_users(db: Session) -> Organization:
-    """Seed realistic Vanguard Systems enterprise workspace if database is empty."""
+    """Seed realistic Vanguard Systems enterprise workspace idempotently."""
     roles = ensure_roles(db)
 
     org = db.query(Organization).filter(Organization.slug == "vanguard-systems").first()
-    if org:
-        db.commit()
-        return org
-
-    org = Organization(
-        name="Vanguard Systems",
-        slug="vanguard-systems",
-        industry="Enterprise Cloud & Operations",
-        description="Global enterprise engineering and operations organization.",
-    )
-    db.add(org)
-    db.flush()
+    if not org:
+        org = Organization(
+            name="Vanguard Systems",
+            slug="vanguard-systems",
+            industry="Enterprise Cloud & Operations",
+            description="Global enterprise engineering and operations organization.",
+        )
+        db.add(org)
+        db.flush()
 
     dept_specs = [
         ("Platform Engineering", "Core infrastructure, APIs, and reliability."),
@@ -76,12 +79,16 @@ def seed_initial_org_and_users(db: Session) -> Organization:
         ("Operations & Delivery", "Program governance, delivery, and client success."),
         ("Data & Intelligence", "Operational analytics, reporting, and automation."),
     ]
-    departments: dict[str, Department] = {}
+    departments: dict[str, Department] = {
+        d.name: d
+        for d in db.query(Department).filter(Department.organization_id == org.id).all()
+    }
     for name, desc in dept_specs:
-        dept = Department(organization_id=org.id, name=name, description=desc)
-        db.add(dept)
-        db.flush()
-        departments[name] = dept
+        if name not in departments:
+            dept = Department(organization_id=org.id, name=name, description=desc)
+            db.add(dept)
+            db.flush()
+            departments[name] = dept
 
     demo_password = hash_password("NexusOps!2026")
     user_specs = [
@@ -136,22 +143,30 @@ def seed_initial_org_and_users(db: Session) -> Organization:
         ),
     ]
 
-    users: dict[str, User] = {}
+    users: dict[str, User] = {
+        u.email: u for u in db.query(User).filter(User.organization_id == org.id).all()
+    }
     for email, full_name, role_name, dept_name, job_title in user_specs:
-        user = User(
-            organization_id=org.id,
-            role_id=roles[role_name].id,
-            department_id=departments[dept_name].id,
-            email=email,
-            full_name=full_name,
-            password_hash=demo_password,
-            job_title=job_title,
-            weekly_capacity_hours=40,
-            is_active=True,
-        )
-        db.add(user)
-        db.flush()
-        users[email] = user
+        if email not in users:
+            user = User(
+                organization_id=org.id,
+                role_id=roles[role_name].id,
+                department_id=departments[dept_name].id,
+                email=email,
+                full_name=full_name,
+                password_hash=demo_password,
+                job_title=job_title,
+                weekly_capacity_hours=40,
+                is_active=True,
+            )
+            db.add(user)
+            db.flush()
+            users[email] = user
+
+    # If projects already exist for this org, operational seed is already populated
+    if db.query(Project).filter(Project.organization_id == org.id).first():
+        db.commit()
+        return org
 
     today = date.today()
     now = datetime.now(UTC)
@@ -164,14 +179,18 @@ def seed_initial_org_and_users(db: Session) -> Organization:
         ("Analytics", "#1F8A5B"),
         ("Urgent", "#B45309"),
     ]
-    labels: dict[str, TaskLabel] = {}
+    labels: dict[str, TaskLabel] = {
+        lbl.name: lbl
+        for lbl in db.query(TaskLabel).filter(TaskLabel.organization_id == org.id).all()
+    }
     for lname, lcolor in label_specs:
-        lbl = TaskLabel(organization_id=org.id, name=lname, color=lcolor)
-        db.add(lbl)
-        db.flush()
-        labels[lname] = lbl
+        if lname not in labels:
+            lbl = TaskLabel(organization_id=org.id, name=lname, color=lcolor)
+            db.add(lbl)
+            db.flush()
+            labels[lname] = lbl
 
-    # Seed Projects
+    # Seed 6 Realistic Projects
     project_specs = [
         {
             "name": "Zero-Trust Identity Gateway",
@@ -183,7 +202,7 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             "budget": 145000.0,
             "spent_budget": 84200.0,
             "progress": 60,
-            "start_date": today - timedelta(days=45),
+            "start_date": today - timedelta(days=95),
             "end_date": today + timedelta(days=30),
             "description": "Enterprise SSO, token rotation, and policy enforcement gateway.",
         },
@@ -197,7 +216,7 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             "budget": 110000.0,
             "spent_budget": 79500.0,
             "progress": 50,
-            "start_date": today - timedelta(days=35),
+            "start_date": today - timedelta(days=80),
             "end_date": today + timedelta(days=20),
             "description": "Unified operational KPI pipeline and quarterly executive reporting.",
         },
@@ -211,7 +230,7 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             "budget": 68000.0,
             "spent_budget": 64100.0,
             "progress": 100,
-            "start_date": today - timedelta(days=75),
+            "start_date": today - timedelta(days=120),
             "end_date": today - timedelta(days=10),
             "description": "Accessible component primitives, typography scale, and tokens.",
         },
@@ -224,10 +243,38 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             "health": "on_track",
             "budget": 92000.0,
             "spent_budget": 18000.0,
-            "progress": 20,
-            "start_date": today - timedelta(days=7),
+            "progress": 25,
+            "start_date": today - timedelta(days=20),
             "end_date": today + timedelta(days=55),
             "description": "Automated audit trail verification and vendor access reviews.",
+        },
+        {
+            "name": "Multi-Region Failover Mesh",
+            "code": "VNG-105",
+            "dept": "Platform Engineering",
+            "manager": "priya.nair@vanguardsys.io",
+            "status": "active",
+            "health": "on_track",
+            "budget": 165000.0,
+            "spent_budget": 91000.0,
+            "progress": 67,
+            "start_date": today - timedelta(days=65),
+            "end_date": today + timedelta(days=40),
+            "description": "Active-active regional traffic routing and automated failover drills.",
+        },
+        {
+            "name": "Automated Billing Reconciliation",
+            "code": "VNG-106",
+            "dept": "Data & Intelligence",
+            "manager": "daniel.kim@vanguardsys.io",
+            "status": "on_hold",
+            "health": "off_track",
+            "budget": 54000.0,
+            "spent_budget": 38500.0,
+            "progress": 33,
+            "start_date": today - timedelta(days=50),
+            "end_date": today + timedelta(days=25),
+            "description": "Automated invoice matching and usage-based chargeback reports.",
         },
     ]
 
@@ -252,7 +299,6 @@ def seed_initial_org_and_users(db: Session) -> Organization:
         db.flush()
         projects[pspec["code"]] = proj
 
-        # Add manager & contributors
         for email in [
             pspec["manager"],
             "liam.oconnor@vanguardsys.io",
@@ -262,32 +308,66 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             db.add(ProjectMember(project_id=proj.id, user_id=users[email].id))
 
     # Milestones
-    m1 = Milestone(
-        project_id=projects["VNG-101"].id,
-        title="JWT Rotation & Policy Engine",
-        due_date=today + timedelta(days=7),
-        status="in_progress",
+    db.add_all(
+        [
+            Milestone(
+                project_id=projects["VNG-101"].id,
+                title="JWT Rotation & Policy Engine",
+                due_date=today + timedelta(days=7),
+                status="in_progress",
+            ),
+            Milestone(
+                project_id=projects["VNG-101"].id,
+                title="Zero-Trust Gateway Penetration Sign-Off",
+                due_date=today + timedelta(days=21),
+                status="pending",
+            ),
+            Milestone(
+                project_id=projects["VNG-102"].id,
+                title="Automated CSV & PDF Exports",
+                due_date=today + timedelta(days=12),
+                status="pending",
+            ),
+            Milestone(
+                project_id=projects["VNG-103"].id,
+                title="Design System v1.0 Release",
+                due_date=today - timedelta(days=12),
+                status="completed",
+            ),
+            Milestone(
+                project_id=projects["VNG-105"].id,
+                title="EU-West Failover Chaos Drill",
+                due_date=today + timedelta(days=18),
+                status="in_progress",
+            ),
+        ]
     )
-    m2 = Milestone(
-        project_id=projects["VNG-102"].id,
-        title="Automated CSV & PDF Exports",
-        due_date=today + timedelta(days=12),
-        status="pending",
-    )
-    db.add_all([m1, m2])
     db.flush()
 
-    # Seed Realistic Tasks
+    # 18 Realistic Tasks spread across Aug–Dec so charts & workload are rich
     task_specs = [
+        # VNG-101
         (
             "VNG-101",
             "Implement refresh-token reuse detection",
             "completed",
             "high",
-            today - timedelta(days=5),
+            today - timedelta(days=45),
             "liam.oconnor@vanguardsys.io",
             ["Security", "Architecture"],
-            now - timedelta(days=4),
+            95,
+            40,
+        ),
+        (
+            "VNG-101",
+            "Configure mTLS service-to-service certificates",
+            "completed",
+            "high",
+            today - timedelta(days=20),
+            "liam.oconnor@vanguardsys.io",
+            ["Security"],
+            70,
+            18,
         ),
         (
             "VNG-101",
@@ -297,6 +377,7 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             today + timedelta(days=3),
             "liam.oconnor@vanguardsys.io",
             ["Security"],
+            25,
             None,
         ),
         (
@@ -307,6 +388,7 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             today + timedelta(days=5),
             "sofia.mendez@vanguardsys.io",
             ["Design"],
+            15,
             None,
         ),
         (
@@ -317,17 +399,31 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             today - timedelta(days=2),
             "priya.nair@vanguardsys.io",
             ["Security", "Urgent"],
+            10,
             None,
         ),
+        # VNG-102
         (
             "VNG-102",
             "Build monthly task velocity aggregation query",
             "completed",
             "medium",
-            today - timedelta(days=8),
+            today - timedelta(days=50),
             "amara.okafor@vanguardsys.io",
             ["Analytics"],
-            now - timedelta(days=7),
+            85,
+            48,
+        ),
+        (
+            "VNG-102",
+            "Implement Excel multi-sheet workbook generator",
+            "completed",
+            "medium",
+            today - timedelta(days=25),
+            "amara.okafor@vanguardsys.io",
+            ["Analytics"],
+            55,
+            24,
         ),
         (
             "VNG-102",
@@ -337,6 +433,7 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             today - timedelta(days=1),
             "amara.okafor@vanguardsys.io",
             ["Analytics", "Urgent"],
+            14,
             None,
         ),
         (
@@ -347,33 +444,127 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             today + timedelta(days=14),
             "sofia.mendez@vanguardsys.io",
             ["Design"],
+            6,
             None,
         ),
+        # VNG-103 (Completed project)
         (
             "VNG-103",
             "Publish lavender & off-white token specification",
             "completed",
             "medium",
-            today - timedelta(days=15),
+            today - timedelta(days=70),
             "sofia.mendez@vanguardsys.io",
             ["Design"],
-            now - timedelta(days=14),
+            110,
+            68,
         ),
+        (
+            "VNG-103",
+            "Audit WCAG AA contrast across status badges",
+            "completed",
+            "high",
+            today - timedelta(days=35),
+            "sofia.mendez@vanguardsys.io",
+            ["Design"],
+            60,
+            34,
+        ),
+        # VNG-104
         (
             "VNG-104",
             "Map SOC2 control owners by department",
+            "completed",
+            "medium",
+            today - timedelta(days=10),
+            "daniel.kim@vanguardsys.io",
+            ["Architecture"],
+            30,
+            8,
+        ),
+        (
+            "VNG-104",
+            "Automate quarterly access review export",
             "todo",
             "medium",
             today + timedelta(days=10),
             "daniel.kim@vanguardsys.io",
+            ["Security"],
+            8,
+            None,
+        ),
+        (
+            "VNG-104",
+            "Verify encryption-at-rest evidence bundle",
+            "backlog",
+            "high",
+            today + timedelta(days=19),
+            "marcus.vance@vanguardsys.io",
+            ["Security"],
+            4,
+            None,
+        ),
+        # VNG-105
+        (
+            "VNG-105",
+            "Provision secondary DNS health-check probes",
+            "completed",
+            "high",
+            today - timedelta(days=30),
+            "liam.oconnor@vanguardsys.io",
             ["Architecture"],
+            58,
+            29,
+        ),
+        (
+            "VNG-105",
+            "Benchmark cross-region read-replica lag",
+            "in_progress",
+            "medium",
+            today + timedelta(days=6),
+            "marcus.vance@vanguardsys.io",
+            ["Architecture"],
+            12,
+            None,
+        ),
+        # VNG-106
+        (
+            "VNG-106",
+            "Reconcile Q3 cloud usage ledger anomalies",
+            "todo",
+            "urgent",
+            today - timedelta(days=4),
+            "amara.okafor@vanguardsys.io",
+            ["Analytics", "Urgent"],
+            16,
+            None,
+        ),
+        (
+            "VNG-106",
+            "Finalize chargeback schema for cost centers",
+            "in_review",
+            "medium",
+            today + timedelta(days=8),
+            "daniel.kim@vanguardsys.io",
+            ["Analytics"],
+            11,
             None,
         ),
     ]
 
-    for idx, (pcode, title, tstatus, prio, due, assignee_email, lbl_names, comp_at) in enumerate(
-        task_specs
-    ):
+    for idx, (
+        pcode,
+        title,
+        tstatus,
+        prio,
+        due,
+        assignee_email,
+        lbl_names,
+        created_days_ago,
+        comp_days_ago,
+    ) in enumerate(task_specs):
+        created_dt = now - timedelta(days=created_days_ago)
+        comp_dt = now - timedelta(days=comp_days_ago) if comp_days_ago is not None else None
         task = Task(
             organization_id=org.id,
             project_id=projects[pcode].id,
@@ -385,7 +576,9 @@ def seed_initial_org_and_users(db: Session) -> Organization:
             due_date=due,
             estimated_hours=8.0,
             position=idx,
-            completed_at=comp_at,
+            completed_at=comp_dt,
+            created_at=created_dt,
+            updated_at=comp_dt or created_dt,
         )
         db.add(task)
         db.flush()
@@ -401,17 +594,35 @@ def seed_initial_org_and_users(db: Session) -> Organization:
                 )
             )
 
-    # Seed Time Entries & Timesheet
+    # Seed Time Entries & Timesheets across team members
     week_start = today - timedelta(days=today.weekday())
-    ts = Timesheet(
+    ts_liam = Timesheet(
         organization_id=org.id,
         user_id=users["liam.oconnor@vanguardsys.io"].id,
         week_start=week_start,
         week_end=week_start + timedelta(days=6),
-        total_hours=11.5,
+        total_hours=18.5,
         status="submitted",
     )
-    db.add(ts)
+    ts_sofia = Timesheet(
+        organization_id=org.id,
+        user_id=users["sofia.mendez@vanguardsys.io"].id,
+        week_start=week_start,
+        week_end=week_start + timedelta(days=6),
+        total_hours=14.0,
+        status="approved",
+        reviewed_by_id=users["priya.nair@vanguardsys.io"].id,
+        reviewed_at=now - timedelta(hours=4),
+    )
+    ts_amara = Timesheet(
+        organization_id=org.id,
+        user_id=users["amara.okafor@vanguardsys.io"].id,
+        week_start=week_start,
+        week_end=week_start + timedelta(days=6),
+        total_hours=11.0,
+        status="draft",
+    )
+    db.add_all([ts_liam, ts_sofia, ts_amara])
     db.flush()
 
     db.add_all(
@@ -420,69 +631,164 @@ def seed_initial_org_and_users(db: Session) -> Organization:
                 organization_id=org.id,
                 user_id=users["liam.oconnor@vanguardsys.io"].id,
                 project_id=projects["VNG-101"].id,
-                timesheet_id=ts.id,
+                timesheet_id=ts_liam.id,
                 description="Implemented refresh-token reuse detection and tests",
-                work_date=today - timedelta(days=1),
-                start_time=now - timedelta(hours=30),
-                end_time=now - timedelta(hours=24),
+                work_date=today - timedelta(days=2),
+                start_time=now - timedelta(hours=54),
+                end_time=now - timedelta(hours=48),
                 duration_minutes=360,
                 is_running=False,
+                billable=True,
+            ),
+            TimeEntry(
+                organization_id=org.id,
+                user_id=users["liam.oconnor@vanguardsys.io"].id,
+                project_id=projects["VNG-105"].id,
+                timesheet_id=ts_liam.id,
+                description="DNS health-check failover benchmarking",
+                work_date=today - timedelta(days=1),
+                start_time=now - timedelta(hours=30),
+                end_time=now - timedelta(hours=23),
+                duration_minutes=420,
+                is_running=False,
+                billable=True,
             ),
             TimeEntry(
                 organization_id=org.id,
                 user_id=users["liam.oconnor@vanguardsys.io"].id,
                 project_id=projects["VNG-101"].id,
-                timesheet_id=ts.id,
+                timesheet_id=ts_liam.id,
                 description="RBAC endpoint policy audit",
                 work_date=today,
                 start_time=now - timedelta(hours=6),
                 end_time=now - timedelta(minutes=30),
                 duration_minutes=330,
                 is_running=False,
+                billable=True,
+            ),
+            TimeEntry(
+                organization_id=org.id,
+                user_id=users["sofia.mendez@vanguardsys.io"].id,
+                project_id=projects["VNG-103"].id,
+                timesheet_id=ts_sofia.id,
+                description="Design system token contrast audit",
+                work_date=today - timedelta(days=2),
+                start_time=now - timedelta(hours=50),
+                end_time=now - timedelta(hours=42),
+                duration_minutes=480,
+                is_running=False,
+                billable=True,
+            ),
+            TimeEntry(
+                organization_id=org.id,
+                user_id=users["sofia.mendez@vanguardsys.io"].id,
+                project_id=projects["VNG-101"].id,
+                timesheet_id=ts_sofia.id,
+                description="Session revocation modal UX flow",
+                work_date=today - timedelta(days=1),
+                start_time=now - timedelta(hours=28),
+                end_time=now - timedelta(hours=22),
+                duration_minutes=360,
+                is_running=False,
+                billable=False,
+            ),
+            TimeEntry(
+                organization_id=org.id,
+                user_id=users["amara.okafor@vanguardsys.io"].id,
+                project_id=projects["VNG-102"].id,
+                timesheet_id=ts_amara.id,
+                description="Monthly velocity SQL aggregation & Excel export",
+                work_date=today - timedelta(days=1),
+                start_time=now - timedelta(hours=26),
+                end_time=now - timedelta(hours=19, minutes=30),
+                duration_minutes=390,
+                is_running=False,
+                billable=True,
+            ),
+            TimeEntry(
+                organization_id=org.id,
+                user_id=users["amara.okafor@vanguardsys.io"].id,
+                project_id=projects["VNG-106"].id,
+                timesheet_id=ts_amara.id,
+                description="Q3 cloud ledger anomaly investigation",
+                work_date=today,
+                start_time=now - timedelta(hours=5),
+                end_time=now - timedelta(minutes=30),
+                duration_minutes=270,
+                is_running=False,
+                billable=True,
             ),
         ]
     )
 
-    # Seed Automation Rules
+    # Seed 4 Automation Rules + Executions
+    r1 = AutomationRule(
+        organization_id=org.id,
+        created_by_id=users["elena.rostova@vanguardsys.io"].id,
+        name="Notify assignee on task assignment",
+        description="Sends an in-app notification whenever a task is assigned.",
+        trigger_event="task_assigned",
+        condition_json={},
+        action_type="create_notification",
+        action_config_json={"category": "assignment"},
+        is_enabled=True,
+    )
+    r2 = AutomationRule(
+        organization_id=org.id,
+        created_by_id=users["priya.nair@vanguardsys.io"].id,
+        name="Recalculate project progress on task completion",
+        description="Updates project progress and marks project completed at 100%.",
+        trigger_event="task_completed",
+        condition_json={},
+        action_type="update_project_progress",
+        action_config_json={},
+        is_enabled=True,
+    )
+    r3 = AutomationRule(
+        organization_id=org.id,
+        created_by_id=users["elena.rostova@vanguardsys.io"].id,
+        name="Alert managers on overdue tasks",
+        description="Generates overdue alert notifications for tasks past due date.",
+        trigger_event="task_overdue",
+        condition_json={},
+        action_type="create_notification",
+        action_config_json={"category": "overdue"},
+        is_enabled=True,
+    )
+    r4 = AutomationRule(
+        organization_id=org.id,
+        created_by_id=users["daniel.kim@vanguardsys.io"].id,
+        name="3-day upcoming deadline reminder",
+        description="Alerts task owners 72 hours before due date.",
+        trigger_event="deadline_approaching",
+        condition_json={},
+        action_type="create_notification",
+        action_config_json={"category": "reminder"},
+        is_enabled=True,
+    )
+    db.add_all([r1, r2, r3, r4])
+    db.flush()
+
     db.add_all(
         [
-            AutomationRule(
+            AutomationExecution(
                 organization_id=org.id,
-                created_by_id=users["elena.rostova@vanguardsys.io"].id,
-                name="Notify assignee on task assignment",
-                description="Sends an in-app notification whenever a task is assigned.",
-                trigger_event="task_assigned",
-                condition_json={},
-                action_type="create_notification",
-                action_config_json={"category": "assignment"},
-                is_enabled=True,
-            ),
-            AutomationRule(
-                organization_id=org.id,
-                created_by_id=users["priya.nair@vanguardsys.io"].id,
-                name="Recalculate project progress on task completion",
-                description="Updates project progress and marks project completed at 100%.",
-                trigger_event="task_completed",
-                condition_json={},
-                action_type="update_project_progress",
-                action_config_json={},
-                is_enabled=True,
-            ),
-            AutomationRule(
-                organization_id=org.id,
-                created_by_id=users["elena.rostova@vanguardsys.io"].id,
-                name="Alert managers on overdue tasks",
-                description="Generates overdue alert notifications for tasks past due date.",
+                rule_id=r3.id,
                 trigger_event="task_overdue",
-                condition_json={},
-                action_type="create_notification",
-                action_config_json={"category": "overdue"},
-                is_enabled=True,
+                status="success",
+                details="Processed 3 overdue task(s).",
+            ),
+            AutomationExecution(
+                organization_id=org.id,
+                rule_id=r2.id,
+                trigger_event="task_completed",
+                status="success",
+                details="Evaluated 6 projects; completed 1.",
             ),
         ]
     )
 
-    # Seed Notifications & Activity Logs
+    # Seed Notifications, Activity Logs & Audit Logs
     db.add_all(
         [
             Notification(
@@ -510,6 +816,22 @@ def seed_initial_org_and_users(db: Session) -> Organization:
                 entity_id=projects["VNG-101"].id,
                 action="task_completed",
                 summary="Liam O'Connor completed 'Implement refresh-token reuse detection'",
+            ),
+            ActivityLog(
+                organization_id=org.id,
+                actor_id=users["sofia.mendez@vanguardsys.io"].id,
+                entity_type="project",
+                entity_id=projects["VNG-103"].id,
+                action="project_completed",
+                summary="Sofia Mendez completed 'Audit WCAG AA contrast across status badges'",
+            ),
+            ActivityLog(
+                organization_id=org.id,
+                actor_id=users["amara.okafor@vanguardsys.io"].id,
+                entity_type="project",
+                entity_id=projects["VNG-102"].id,
+                action="task_completed",
+                summary="Amara Okafor completed 'Implement Excel multi-sheet workbook generator'",
             ),
             AuditLog(
                 organization_id=org.id,

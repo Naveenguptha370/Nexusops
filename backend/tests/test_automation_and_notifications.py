@@ -15,7 +15,7 @@ def test_automation_rule_lifecycle_and_evaluation(client: TestClient) -> None:
 
     # List seeded rules
     rules = client.get("/api/v1/automation/rules", headers=headers).json()
-    assert len(rules) == 3
+    assert len(rules) == 4
 
     # Create custom rule
     create_res = client.post(
