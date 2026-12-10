@@ -426,3 +426,23 @@ async def upload_attachment(
         file_size_bytes=att.file_size_bytes,
         created_at=att.created_at,
     )
+
+
+def get_attachment(db: Session, org_id: str, attachment_id: str) -> Attachment:
+    att = (
+        db.query(Attachment)
+        .join(Task, Task.id == Attachment.task_id)
+        .filter(Attachment.id == attachment_id, Task.organization_id == org_id)
+        .first()
+    )
+    if not att:
+        raise NotFoundException("Attachment not found")
+    return att
+
+
+def delete_attachment(db: Session, org_id: str, attachment_id: str) -> None:
+    att = get_attachment(db, org_id, attachment_id)
+    if att.file_path and os.path.exists(att.file_path):
+        os.remove(att.file_path)
+    db.delete(att)
+    db.commit()

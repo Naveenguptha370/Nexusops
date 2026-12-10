@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user
@@ -133,3 +134,26 @@ async def upload_attachment(
     db: Session = Depends(get_db),
 ) -> AttachmentOut:
     return await task_service.upload_attachment(db, current_user, task_id, file)
+
+
+@router.get("/attachments/{attachment_id}")
+def download_attachment(
+    attachment_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> FileResponse:
+    att = task_service.get_attachment(db, current_user.organization_id, attachment_id)
+    return FileResponse(
+        path=att.file_path,
+        media_type=att.content_type,
+        filename=att.file_name,
+    )
+
+
+@router.delete("/attachments/{attachment_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_attachment(
+    attachment_id: str,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    task_service.delete_attachment(db, current_user.organization_id, attachment_id)
