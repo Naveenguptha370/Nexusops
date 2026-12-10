@@ -3,8 +3,10 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     analytics,
     auth,
+    automation,
     dashboard,
     health,
+    notifications,
     projects,
     tasks,
     team,
@@ -20,3 +22,5 @@ api_router.include_router(tasks.router)
 api_router.include_router(team.router)
 api_router.include_router(time_tracking.router)
 api_router.include_router(analytics.router)
+api_router.include_router(automation.router)
+api_router.include_router(notifications.router)
