@@ -9,6 +9,7 @@ from app.api.v1.endpoints import (
     health,
     notifications,
     projects,
+    search,
     tasks,
     team,
     time_tracking,
@@ -26,3 +27,4 @@ api_router.include_router(analytics.router)
 api_router.include_router(automation.router)
 api_router.include_router(notifications.router)
 api_router.include_router(admin.router)
+api_router.include_router(search.router)
