@@ -5,13 +5,16 @@ import { Badge, Button, EmptyState, Skeleton, Tabs } from "@/components/common";
 import { notificationService } from "@/services/automationService";
 import { cn } from "@/utils/cn";
 
+const CATEGORIES = ["all", "assignment", "overdue", "project", "reminder"];
+
 export default function NotificationsPage() {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("notifications");
+  const [category, setCategory] = useState("all");
 
   const { data, isLoading } = useQuery({
-    queryKey: ["notifications"],
-    queryFn: () => notificationService.list(),
+    queryKey: ["notifications", category],
+    queryFn: () => notificationService.list(category === "all" ? undefined : category),
   });
 
   const { data: activity = [] } = useQuery({
@@ -66,6 +69,26 @@ export default function NotificationsPage() {
         ]}
       />
 
+      {tab === "notifications" && (
+        <div className="flex flex-wrap gap-1.5">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={cn(
+                "rounded-md border px-2.5 py-1 text-xs font-medium capitalize transition-colors",
+                category === cat
+                  ? "border-lavender-300 bg-lavender-50 text-lavender-700"
+                  : "border-border bg-surface text-ink-secondary hover:bg-subtle"
+              )}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      )}
+
       {isLoading ? (
         <Skeleton className="h-40 w-full" />
       ) : tab === "notifications" ? (
@@ -73,7 +96,7 @@ export default function NotificationsPage() {
           <EmptyState
             icon={<Bell className="h-5 w-5" />}
             title="You are all caught up"
-            description="No notifications have been issued yet."
+            description="No notifications match this category."
           />
         ) : (
           <div className="rounded-lg border border-border bg-surface divide-y divide-border">
