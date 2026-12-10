@@ -16,8 +16,8 @@ def test_analytics_overview_and_exports(client: TestClient) -> None:
     res = client.get("/api/v1/analytics/overview", headers=headers)
     assert res.status_code == 200
     data = res.json()
-    assert data["total_hours_logged"] >= 11.5
-    assert len(data["project_performance"]) == 4
+    assert data["total_hours_logged"] >= 40.0
+    assert len(data["project_performance"]) == 6
     assert len(data["employee_productivity"]) == 7
 
     csv_res = client.get("/api/v1/analytics/export?format=csv", headers=headers)

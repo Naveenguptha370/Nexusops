@@ -17,12 +17,12 @@ def test_executive_dashboard_metrics(client: TestClient) -> None:
     data = res.json()
 
     kpis = data["kpis"]
-    assert kpis["total_projects"] == 4
-    assert kpis["active_projects"] == 2
+    assert kpis["total_projects"] == 6
+    assert kpis["active_projects"] == 3
     assert kpis["completed_projects"] == 1
-    assert kpis["total_tasks"] == 9
+    assert kpis["total_tasks"] == 18
     assert kpis["team_members"] == 7
-    assert kpis["overdue_tasks"] >= 1
+    assert kpis["overdue_tasks"] >= 3
     assert len(data["task_status_distribution"]) == 5
     assert len(data["project_health_distribution"]) == 3
     assert len(data["team_workload"]) == 7
