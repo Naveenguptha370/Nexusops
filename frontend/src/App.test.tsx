@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { notificationService } from "@/services/automationService";
 import { dashboardService } from "@/services/dashboardService";
+import { teamService } from "@/services/teamTimeService";
 import { useAuthStore } from "@/stores/authStore";
 import App from "./App";
 
@@ -20,6 +21,7 @@ describe("App", () => {
 
   it("renders Executive Overview when authenticated", async () => {
     vi.spyOn(notificationService, "list").mockResolvedValue({ unread_count: 0, items: [] });
+    vi.spyOn(teamService, "listDepartments").mockResolvedValue([]);
     vi.spyOn(dashboardService, "getExecutiveDashboard").mockResolvedValue({
       kpis: {
         total_projects: 4,
@@ -53,8 +55,6 @@ describe("App", () => {
     );
 
     render(<App />);
-    expect(
-      await screen.findByText("Plan Smarter. Execute Faster. Measure Everything.", {}, { timeout: 8000 })
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Executive Overview")).toBeInTheDocument();
   });
 });
