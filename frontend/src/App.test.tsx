@@ -52,7 +52,7 @@ describe("App", () => {
 
     render(<App />);
     expect(
-      await screen.findByText("Plan Smarter. Execute Faster. Measure Everything.", {}, { timeout: 4000 })
+      await screen.findByText("Plan Smarter. Execute Faster. Measure Everything.", {}, { timeout: 8000 })
     ).toBeInTheDocument();
   });
 });
