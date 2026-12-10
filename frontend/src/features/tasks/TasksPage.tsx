@@ -175,6 +175,7 @@ export default function TasksPage() {
   const [priorityFilter, setPriorityFilter] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+  const [detailTab, setDetailTab] = useState<"comments" | "attachments" | "history">("comments");
   const [commentText, setCommentText] = useState("");
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
@@ -255,6 +256,25 @@ export default function TasksPage() {
       queryClient.invalidateQueries({ queryKey: ["executive-dashboard"] });
       setSelectedTask(null);
       addToast({ title: "Task deleted", variant: "success" });
+    },
+  });
+
+  const uploadAttachmentMutation = useMutation({
+    mutationFn: (file: File) => taskService.uploadAttachment(selectedTask!.id, file),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["task-detail", selectedTask?.id] });
+      addToast({ title: "Attachment uploaded", variant: "success" });
+    },
+    onError: (err) => {
+      addToast({ title: "Upload failed", description: getErrorMessage(err), variant: "error" });
+    },
+  });
+
+  const deleteAttachmentMutation = useMutation({
+    mutationFn: (attachmentId: string) => taskService.deleteAttachment(attachmentId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["task-detail", selectedTask?.id] });
+      addToast({ title: "Attachment removed", variant: "success" });
     },
   });
 
@@ -577,39 +597,129 @@ export default function TasksPage() {
               </p>
             )}
 
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold text-ink uppercase tracking-wider">
-                Comments ({taskDetail?.comments.length ?? 0})
-              </h3>
-              <div className="max-h-40 overflow-y-auto space-y-2">
-                {taskDetail?.comments.map((c) => (
-                  <div key={c.id} className="rounded border border-border bg-canvas p-2.5">
-                    <div className="flex items-center justify-between text-[11px] text-ink-muted">
-                      <span className="font-medium text-ink">{c.author_name}</span>
-                      <span>{new Date(c.created_at).toLocaleString()}</span>
-                    </div>
-                    <p className="mt-1 text-xs text-ink-secondary">{c.content}</p>
-                  </div>
-                ))}
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (commentText.trim()) commentMutation.mutate();
-                }}
-                className="flex gap-2"
+            <div className="flex gap-2 border-b border-border pb-2 text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => setDetailTab("comments")}
+                className={cn(
+                  "px-2.5 py-1 rounded",
+                  detailTab === "comments"
+                    ? "bg-lavender-50 text-lavender-700"
+                    : "text-ink-muted hover:text-ink"
+                )}
               >
-                <input
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Write a comment..."
-                  className="h-8 flex-1 rounded-md border border-border bg-surface px-3 text-xs text-ink"
-                />
-                <Button type="submit" size="sm" loading={commentMutation.isPending}>
-                  Post
-                </Button>
-              </form>
+                Comments ({taskDetail?.comments.length ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailTab("attachments")}
+                className={cn(
+                  "px-2.5 py-1 rounded",
+                  detailTab === "attachments"
+                    ? "bg-lavender-50 text-lavender-700"
+                    : "text-ink-muted hover:text-ink"
+                )}
+              >
+                Attachments ({taskDetail?.attachments.length ?? 0})
+              </button>
+              <button
+                type="button"
+                onClick={() => setDetailTab("history")}
+                className={cn(
+                  "px-2.5 py-1 rounded",
+                  detailTab === "history"
+                    ? "bg-lavender-50 text-lavender-700"
+                    : "text-ink-muted hover:text-ink"
+                )}
+              >
+                History ({taskDetail?.history.length ?? 0})
+              </button>
             </div>
+
+            {detailTab === "comments" && (
+              <div className="space-y-2">
+                <div className="max-h-40 overflow-y-auto space-y-2">
+                  {taskDetail?.comments.map((c) => (
+                    <div key={c.id} className="rounded border border-border bg-canvas p-2.5">
+                      <div className="flex items-center justify-between text-[11px] text-ink-muted">
+                        <span className="font-medium text-ink">{c.author_name}</span>
+                        <span>{new Date(c.created_at).toLocaleString()}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-ink-secondary">{c.content}</p>
+                    </div>
+                  ))}
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (commentText.trim()) commentMutation.mutate();
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Write a comment..."
+                    className="h-8 flex-1 rounded-md border border-border bg-surface px-3 text-xs text-ink"
+                  />
+                  <Button type="submit" size="sm" loading={commentMutation.isPending}>
+                    Post
+                  </Button>
+                </form>
+              </div>
+            )}
+
+            {detailTab === "attachments" && (
+              <div className="space-y-2.5">
+                <input
+                  type="file"
+                  aria-label="Upload attachment"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadAttachmentMutation.mutate(file);
+                  }}
+                  className="block w-full text-xs text-ink-secondary file:mr-3 file:rounded file:border file:border-border file:bg-canvas file:px-3 file:py-1 file:text-xs file:font-medium"
+                />
+                <div className="max-h-40 overflow-y-auto divide-y divide-border rounded border border-border">
+                  {(taskDetail?.attachments ?? []).length === 0 ? (
+                    <p className="p-3 text-xs text-ink-muted">No files attached.</p>
+                  ) : (
+                    taskDetail?.attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center justify-between px-3 py-2 text-xs"
+                      >
+                        <span className="font-medium text-ink truncate">{att.file_name}</span>
+                        <button
+                          type="button"
+                          onClick={() => deleteAttachmentMutation.mutate(att.id)}
+                          className="text-status-danger hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {detailTab === "history" && (
+              <div className="max-h-44 overflow-y-auto divide-y divide-border rounded border border-border">
+                {(taskDetail?.history ?? []).length === 0 ? (
+                  <p className="p-3 text-xs text-ink-muted">No history recorded.</p>
+                ) : (
+                  taskDetail?.history.map((h) => (
+                    <div key={h.id} className="px-3 py-2 text-xs">
+                      <p className="text-ink">{h.summary}</p>
+                      <p className="text-[11px] text-ink-muted">
+                        {new Date(h.created_at).toLocaleString()}
+                      </p>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         )}
       </Modal>
