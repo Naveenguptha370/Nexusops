@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { Bell, ChevronDown, LogOut, Menu, Search, User } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Avatar } from "@/components/common";
+import { notificationService } from "@/services/automationService";
 import { useAuthStore } from "@/stores/authStore";
 import { useUIStore } from "@/stores/uiStore";
 
@@ -21,9 +23,18 @@ const routeLabels: Record<string, string> = {
 export function TopBar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, clearSession } = useAuthStore();
+  const { user, isAuthenticated, clearSession } = useAuthStore();
   const { setMobileNavOpen, globalSearch, setGlobalSearch } = useUIStore();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const { data: notifData } = useQuery({
+    queryKey: ["notifications"],
+    queryFn: () => notificationService.list(),
+    enabled: isAuthenticated,
+    refetchInterval: 30_000,
+  });
+
+  const unreadCount = notifData?.unread_count ?? 0;
 
   const segments = location.pathname.split("/").filter(Boolean);
   const currentSegment = segments[0] || "dashboard";
@@ -75,6 +86,11 @@ export function TopBar() {
           className="relative rounded-md p-1.5 text-ink-secondary hover:bg-subtle hover:text-ink transition-colors"
         >
           <Bell className="h-4 w-4" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-lavender-600 px-1 text-[10px] font-semibold text-white tabular-nums">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </Link>
 
         <div className="relative">

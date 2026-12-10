@@ -17,6 +17,8 @@ const TasksPage = lazy(() => import("@/features/tasks/TasksPage"));
 const TeamPage = lazy(() => import("@/features/team/TeamPage"));
 const TimeTrackingPage = lazy(() => import("@/features/time-tracking/TimeTrackingPage"));
 const AnalyticsPage = lazy(() => import("@/features/analytics/AnalyticsPage"));
+const AutomationPage = lazy(() => import("@/features/automation/AutomationPage"));
+const NotificationsPage = lazy(() => import("@/features/notifications/NotificationsPage"));
 
 function PageLoader() {
   return (
@@ -56,6 +58,8 @@ export function AppRoutes() {
             <Route path="/team" element={<TeamPage />} />
             <Route path="/time-tracking" element={<TimeTrackingPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/automation" element={<AutomationPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="*" element={<ExecutiveDashboardPage />} />
           </Route>
