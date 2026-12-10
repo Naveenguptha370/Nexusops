@@ -7,7 +7,7 @@ from fastapi import UploadFile
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.config import get_settings
-from app.core.exceptions import AppException, NotFoundException
+from app.core.exceptions import AppException, ConflictException, NotFoundException
 from app.models.automation import ActivityLog, Notification
 from app.models.project import Project
 from app.models.task import (
@@ -24,6 +24,7 @@ from app.schemas.task import (
     AttachmentOut,
     CommentCreate,
     CommentOut,
+    LabelCreate,
     LabelOut,
     TaskCreate,
     TaskDetailOut,
@@ -120,6 +121,34 @@ def list_labels(db: Session, organization_id: str) -> list[LabelOut]:
         .all()
     )
     return [LabelOut(id=r.id, name=r.name, color=r.color) for r in rows]
+
+
+def create_label(db: Session, actor: User, payload: LabelCreate) -> LabelOut:
+    name_clean = payload.name.strip()
+    existing = (
+        db.query(TaskLabel)
+        .filter(TaskLabel.organization_id == actor.organization_id, TaskLabel.name == name_clean)
+        .first()
+    )
+    if existing:
+        raise ConflictException(f"Label '{name_clean}' already exists")
+    lbl = TaskLabel(organization_id=actor.organization_id, name=name_clean, color=payload.color)
+    db.add(lbl)
+    db.commit()
+    db.refresh(lbl)
+    return LabelOut(id=lbl.id, name=lbl.name, color=lbl.color)
+
+
+def delete_label(db: Session, actor: User, label_id: str) -> None:
+    lbl = (
+        db.query(TaskLabel)
+        .filter(TaskLabel.id == label_id, TaskLabel.organization_id == actor.organization_id)
+        .first()
+    )
+    if not lbl:
+        raise NotFoundException("Label not found")
+    db.delete(lbl)
+    db.commit()
 
 
 def list_tasks(

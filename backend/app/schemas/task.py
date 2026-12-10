@@ -7,6 +7,11 @@ TaskStatus = Literal["backlog", "todo", "in_progress", "in_review", "completed"]
 TaskPriority = Literal["low", "medium", "high", "urgent"]
 
 
+class LabelCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=50)
+    color: str = Field(default="#634EE2", max_length=20)
+
+
 class LabelOut(BaseModel):
     id: str
     name: str
