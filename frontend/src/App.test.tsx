@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import App from "./App";
 
 describe("App", () => {
-  it("renders NexusOps brand and tagline", () => {
+  it("renders NexusOps AppShell and Executive Overview", async () => {
     render(<App />);
-    expect(screen.getByText("NexusOps")).toBeInTheDocument();
+    expect(screen.getAllByText("NexusOps").length).toBeGreaterThan(0);
     expect(
-      screen.getByText("Plan Smarter. Execute Faster. Measure Everything.")
+      await screen.findByText("Plan Smarter. Execute Faster. Measure Everything.")
     ).toBeInTheDocument();
   });
 });
