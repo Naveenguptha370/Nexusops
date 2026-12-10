@@ -7,6 +7,7 @@ import { cn } from "@/utils/cn";
 
 export default function TeamPage() {
   const [departmentFilter, setDepartmentFilter] = useState("");
+  const [roleFilter, setRoleFilter] = useState("");
   const [search, setSearch] = useState("");
   const [selectedMember, setSelectedMember] = useState<TeamMemberItem | null>(null);
 
@@ -15,7 +16,7 @@ export default function TeamPage() {
     queryFn: () => teamService.listDepartments(),
   });
 
-  const { data: members = [], isLoading } = useQuery({
+  const { data: allMembers = [], isLoading } = useQuery({
     queryKey: ["team-members", departmentFilter, search],
     queryFn: () =>
       teamService.listMembers({
@@ -23,6 +24,10 @@ export default function TeamPage() {
         search: search || undefined,
       }),
   });
+
+  const members = roleFilter
+    ? allMembers.filter((m) => m.role === roleFilter)
+    : allMembers;
 
   return (
     <div className="space-y-5">
@@ -61,8 +66,8 @@ export default function TeamPage() {
         })}
       </div>
 
-      {/* Search */}
-      <div className="flex items-center gap-2.5">
+      {/* Search & Role Filter */}
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 max-w-xs">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
           <input
@@ -73,6 +78,18 @@ export default function TeamPage() {
             className="h-9 w-full rounded-md border border-border bg-surface pl-8 pr-3 text-xs text-ink"
           />
         </div>
+        <select
+          aria-label="Filter by role"
+          value={roleFilter}
+          onChange={(e) => setRoleFilter(e.target.value)}
+          className="h-9 rounded-md border border-border bg-surface px-3 text-xs text-ink"
+        >
+          <option value="">All Roles</option>
+          <option value="super_admin">Super Admin</option>
+          <option value="org_admin">Org Admin</option>
+          <option value="project_manager">Project Manager</option>
+          <option value="team_member">Team Member</option>
+        </select>
       </div>
 
       {/* Directory Table */}
