@@ -8,6 +8,9 @@ from app.core.config import get_settings
 settings = get_settings()
 
 is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+is_in_memory_sqlite = is_sqlite and (
+    ":memory:" in settings.DATABASE_URL or settings.DATABASE_URL.endswith("sqlite://")
+)
 connect_args = {"check_same_thread": False} if is_sqlite else {}
 
 engine = create_engine(
@@ -17,13 +20,20 @@ engine = create_engine(
     echo=False,
 )
 
-if is_sqlite:
 
-    @event.listens_for(engine, "connect")
-    def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
+def configure_sqlite_connection(dbapi_connection, _connection_record) -> None:
+    """Apply durability and concurrency PRAGMAs for SQLite connections."""
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.execute("PRAGMA busy_timeout=5000")
+    if not is_in_memory_sqlite:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA synchronous=NORMAL")
+    cursor.close()
+
+
+if is_sqlite:
+    event.listen(engine, "connect", configure_sqlite_connection)
 
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
