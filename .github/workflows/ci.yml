@@ -2,9 +2,9 @@ name: NexusOps CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
 
 jobs:
   backend-checks:
@@ -21,6 +21,12 @@ jobs:
         run: pip install -r requirements.txt
       - name: Lint with Ruff
         run: ruff check app tests
+      - name: Verify Alembic migrations on fresh SQLite DB
+        env:
+          DATABASE_URL: sqlite:////tmp/ci_nexusops_migration_check.db
+        run: |
+          rm -f /tmp/ci_nexusops_migration_check.db
+          alembic upgrade head
       - name: Run Pytest suite
         run: pytest
 
@@ -38,6 +44,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci
+      - name: Type-check with TypeScript
+        run: npx tsc --noEmit
       - name: Run Vitest suite
         run: npm test
       - name: Lint with ESLint
